@@ -43,7 +43,7 @@ server to Claude Desktop's configuration. You can run `shakers mcp install` agai
 ## Main commands
 
 ```bash
-shakers ai-usage       # scan this project and machine, show your AI-usage tier (no account needed)
+shakers ai-usage       # scan the repos you pick on this computer, show your AI-usage tier (no account needed)
 shakers register       # create your Shakers account and profile
 shakers login          # sign in (email or Google)
 shakers logout         # forget the stored session
@@ -64,7 +64,7 @@ Run `shakers` with no command to see every command.
 
 - The `ai-usage` scan runs on your machine and its report is shown there first.
 - Saving it to Shakers is opt-in. Every time, before anything is uploaded, you see what
-  would be sent and what Shakers does with it, and it is uploaded only if you say yes. You
+  would be sent, which sources were read on your computer and what Shakers does with it, and it is uploaded only if you say yes. You
   can leave out agents and text excerpts there. `--consent-revoke` stops future uploads
   from this computer; it does not delete what was already uploaded. To ask for that, write
   to talent@shakersworks.com.
@@ -73,13 +73,16 @@ Run `shakers` with no command to see every command.
   shows how much: up to 40 fragments of your messages to AI assistants and 20 commands they
   ran (200 characters at most each), and the definition (up to 2,000 characters) and short
   description of each of your AI agents, all after removing anything that looks like a
-  secret, a path or an email. The fragments come from the conversations in the repositories
-  analysed, or from every conversation on this computer when you analyse the whole machine
-  (registration always does). Never your code, your full conversations, the names of your
-  repositories, environment variables or credentials.
-- An AI model from an external provider (OpenAI, Google or Anthropic) analyses that text
-  automatically for Shakers to compute your evaluation, and then it is discarded. Only the result is stored: levels, scores, counts and the names
-  of your tools and agents.
+  secret, a path or an email. A text that still looks like a credential after that is left out,
+  and the review says how many. The fragments come from the conversations in the repositories
+  you pick: before the scan, and also when you sign up, you choose them from the list of your
+  repositories with AI activity, with up to five marked (the current one first, then the most
+  active); you can pick as many as you want. With `--machine` they come from every conversation on this computer. Never your code, your full conversations or the names of your
+  repositories.
+- Shakers never receives your full conversations. If you approve, it receives up to 40 short
+  fragments of your messages and 20 commands, 200 characters at most each, with secrets,
+  emails and paths filtered out. An AI model from an external provider (OpenAI, Google or
+  Anthropic) reads them to evaluate you, and Shakers keeps the result, not the fragments.
 - Do not run it on a machine or with conversations that hold information you are not
   allowed to share: client, employer or third-party data. Secret removal is automatic and
   best effort; names or business details you wrote can remain in the fragments.
