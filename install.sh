@@ -27,10 +27,9 @@ INSTALL_DIR="${SHAKERS_CLI_HOME:-${AI_FOOTPRINT_HOME:-$HOME/.shakers}}"
 BIN_DIR="${SHAKERS_CLI_BIN:-${AI_FOOTPRINT_BIN:-$HOME/.local/bin}}"
 VERSION="0.1.0"
 
-# The CLI talks to ONE backend,
-# the certifications service. The installer writes no endpoint unless a hosted
-# base is given (SHAKERS_CLI_CERTS_BASE below): the CLI's built-in defaults
-# point at the deployed backend, and every endpoint derives from it.
+# The CLI talks to ONE backend, the Hub. The installer writes no endpoint unless
+# a hosted base is given (SHAKERS_CLI_HUB_BASE below): the CLI's built-in defaults
+# point at the deployed Hub, and every endpoint derives from it.
 # The config dir mirrors src/config-dir.js (SHAKERS_CLI_CONFIG_DIR override, legacy
 # AI_FOOTPRINT_CONFIG_DIR still honoured, else ~/.config/shakers). The
 # CLI migrates an existing ~/.config/ai-footprint to ~/.config/shakers on first
@@ -329,19 +328,10 @@ say "\n  ${G}+${N} Command created at $SHIM"
 rm -f "$BIN_DIR/sh-eval" "$BIN_DIR/ai-footprint" "$BIN_DIR/ai-certify" 2>/dev/null || true
 
 # ─── Baked default endpoint config ──────────────────────────────────────────
-# Write the team default into config.json ONLY if the user has no config yet
-# — never clobber an existing one (they may have run --set-endpoint or point at
-# prod). This makes a fresh curl|bash / ./install.sh install work against :3004
-# with no export and no --set-endpoint: usage, OTP, certify and the ephemeral
-# LLM endpoints all derive from it. SEE THE PRE-DEPLOYMENT PLACEHOLDER WARNING
-# ABOVE — this is loopback and MUST change before this repo's `main` is what
-# Talents actually install.
+# Write config.json ONLY if the user has no config yet — never clobber an
+# existing one (they may point at a custom hubBase).
 #
-# NOTE, and it is the reason `--show-endpoint` now has a line about this:
-# preserving an existing config means a talent who installed before this change
-# KEEPS the obsolete `ingestEndpointFallback` key in their file. Nothing reads it
-# any more, and this installer does not rewrite their config to strip it — see
-# the policy docblock in src/config.js (`hasRetiredFallbackConfig`).
+# Retired keys in an existing file are removed by the CLI at its first start.
 #
 # NOTE: `profile` is seeded the SAME way — only on a config.json
 # this installer is creating fresh, never added/changed on an EXISTING file.
@@ -350,38 +340,33 @@ rm -f "$BIN_DIR/sh-eval" "$BIN_DIR/ai-footprint" "$BIN_DIR/ai-certify" 2>/dev/nu
 # docblock) — i.e. re-running this installer over an old install can never
 # silently narrow an existing Talent's surface to `external`.
 normalize_url() { printf '%s' "$1" | sed -E 's#([^:])/{2,}#\1/#g; s#/+$##'; }
-HOSTED_CERTS_BASE="$(normalize_url "${SHAKERS_CLI_CERTS_BASE:-${AI_FOOTPRINT_CERTS_BASE:-}}")"
 HOSTED_HUB_BASE="$(normalize_url "${SHAKERS_CLI_HUB_BASE:-${AI_FOOTPRINT_HUB_BASE:-}}")"
 HOSTED_PROFILE_URL="$(normalize_url "${SHAKERS_CLI_PROFILE_URL:-${AI_FOOTPRINT_PROFILE_URL:-}}")"
 
 if [ -f "$CONFIG_FILE" ]; then
   say "\n  ${G}+${N} Existing config kept ($CONFIG_FILE) — not overwritten"
-elif [ -n "$HOSTED_CERTS_BASE" ]; then
+elif [ -n "$HOSTED_HUB_BASE" ]; then
   mkdir -p "$CONFIG_DIR"
-  CFG_PROFILE="$SHAKERS_PROFILE" CFG_CERTS="$HOSTED_CERTS_BASE" \
-  CFG_HUB="$HOSTED_HUB_BASE" CFG_PROFILE_URL="$HOSTED_PROFILE_URL" \
-  CFG_FILE="$CONFIG_FILE" node <<'NODE'
+  CFG_PROFILE="$SHAKERS_PROFILE" CFG_HUB="$HOSTED_HUB_BASE" \
+  CFG_PROFILE_URL="$HOSTED_PROFILE_URL" CFG_FILE="$CONFIG_FILE" node <<'NODE'
 const fs = require('fs');
-const certs = process.env.CFG_CERTS;
-const cfg = { certsBase: certs, ingestEndpoint: certs + '/usage/reports', profile: process.env.CFG_PROFILE };
-if (process.env.CFG_HUB) cfg.hubBase = process.env.CFG_HUB;
+const cfg = { hubBase: process.env.CFG_HUB, profile: process.env.CFG_PROFILE };
 if (process.env.CFG_PROFILE_URL) cfg.profileUrl = process.env.CFG_PROFILE_URL;
 fs.writeFileSync(process.env.CFG_FILE, JSON.stringify(cfg, null, 2) + '\n');
 NODE
   chmod 600 "$CONFIG_FILE" 2>/dev/null || true
   say "\n  ${G}+${N} Hosted backend written to $CONFIG_FILE"
-  say "    ${C}certs: $HOSTED_CERTS_BASE${N}"
-  [ -n "$HOSTED_HUB_BASE" ] && say "    ${C}hub:   $HOSTED_HUB_BASE${N}"
+  say "    ${C}hub:   $HOSTED_HUB_BASE${N}"
   [ -n "$HOSTED_PROFILE_URL" ] && say "    ${C}profile: $HOSTED_PROFILE_URL${N}"
   say "    Profile: ${C}$SHAKERS_PROFILE${N}"
 else
   # No hosted backend given: write no endpoint, so the CLI's own defaults (the
-  # deployed certs) apply. A baked loopback URL sent every report to nothing.
+  # deployed Hub) apply.
   mkdir -p "$CONFIG_DIR"
   if printf '{\n  "profile": "%s"\n}\n' "$SHAKERS_PROFILE" > "$CONFIG_FILE"; then
     chmod 600 "$CONFIG_FILE" 2>/dev/null || true
     say "\n  ${G}+${N} Config written to $CONFIG_FILE (default Shakers backend)"
-    say "    Change it anytime with ${C}shakers${N} → ${C}usage --set-endpoint <url>${N}"
+    say "    Change it anytime with ${C}shakers config set hubBase <url>${N}"
   else
     say "\n  ${Y}!${N} Could not write $CONFIG_FILE; the CLI will use its default Shakers backend"
   fi
@@ -390,7 +375,7 @@ fi
 
 # ─── Verification ───────────────────────────────────────────────────────────
 # Drive the REPL non-interactively (pipe `exit`) so verification never hangs.
-printf 'exit\n' | SHAKERS_CLI_NO_AUDIT=1 node "$INSTALL_DIR/bin/shakers.js" >/dev/null 2>&1 \
+printf 'exit\n' | node "$INSTALL_DIR/bin/shakers.js" >/dev/null 2>&1 \
   && say "  ${G}+${N} Verification OK (shakers)" \
   || die "Verification failed while running shakers."
 
