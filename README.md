@@ -65,14 +65,15 @@ Run `shakers` with no command to see every command.
 - The `ai-usage` scan runs on your machine and its report is shown there first.
 - Saving it to Shakers is opt-in. Every time, before anything is uploaded, you see what
   would be sent, which sources were read on your computer and what Shakers does with it, and it is uploaded only if you say yes. You
-  can leave out agents and text excerpts there. `--consent-revoke` stops future uploads
+  can leave out agents, text excerpts and your answers to the follow-up questions there. `--consent-revoke` stops future uploads
   from this computer; it does not delete what was already uploaded. To ask for that, write
   to talent@shakersworks.com.
 - What is sent is mostly derived data (counts, categories, tier, detected technologies,
   sessions, active days, commits and lines changed). Literal text travels too, and the review
   shows how much: up to 40 fragments of your messages to AI assistants and 20 commands they
   ran (200 characters at most each), and the definition (up to 2,000 characters) and short
-  description of each of your AI agents, all after removing anything that looks like a
+  description of each of your AI agents, and the short answers you give to the follow-up
+  questions after the scan (up to 500 characters each), all after removing anything that looks like a
   secret, a path or an email. A text that still looks like a credential after that is left out,
   and the review says how many. The fragments come from the conversations in the repositories
   you pick: before the scan, and also when you sign up, you choose them from the list of your
